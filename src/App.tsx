@@ -739,18 +739,26 @@ export default function App() {
 
              <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-2xl">
                 <h3 className="text-sm font-bold uppercase tracking-widest mb-6 flex items-center gap-2">
-                    <MessageSquare size={16} className="text-orange-500" /> Knowledge Base
+                    <ActivityIcon size={16} className="text-orange-500" /> Maintenance & Fitness
                 </h3>
                 <div className="space-y-6">
-                  {commonIssues && commonIssues.length > 0 && commonIssues.map((issue, i) => (
-                    <div key={i} className="space-y-2">
-                       <p className="text-xs font-bold text-zinc-200 uppercase tracking-tight">{issue.title}</p>
-                       <p className="text-[10px] text-zinc-500 leading-snug">{issue.symptoms}</p>
-                       <div className="flex items-center gap-2 bg-emerald-500/5 p-2 rounded border border-emerald-500/10 text-[10px] text-emerald-500 font-mono">
-                          <Zap size={10} /> {issue.fix}
-                       </div>
+                  {commonIssues && commonIssues.length > 0 ? (
+                    commonIssues.map((issue, i) => (
+                      <div key={i} className="group space-y-2 pb-4 border-b border-zinc-800/50 last:border-0 last:pb-0">
+                         <p className="text-[10px] font-bold text-orange-500 uppercase tracking-tighter opacity-70 group-hover:opacity-100 transition-opacity">{issue.title}</p>
+                         <p className="text-[11px] font-medium text-zinc-100 leading-snug">{issue.symptoms}</p>
+                         <div className="flex items-start gap-2 bg-zinc-950 p-2 rounded-lg border border-zinc-800/50">
+                            <CheckCircle2 size={10} className="mt-0.5 text-emerald-500 shrink-0" />
+                            <p className="text-[10px] text-zinc-400 leading-tight italic">{issue.fix}</p>
+                         </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="py-8 text-center space-y-3">
+                      <RefreshCcw size={20} className="mx-auto text-zinc-700 animate-spin" />
+                      <p className="text-[10px] text-zinc-500 font-mono uppercase tracking-widest">Optimizing Guide...</p>
                     </div>
-                  ))}
+                  )}
                 </div>
              </div>
           </aside>

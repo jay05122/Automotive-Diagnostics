@@ -108,12 +108,18 @@ Always respond in JSON format.`;
   }
 });
 
-// Common Issues Endpoint
+// Knowledge Base & Fitness Tips Endpoint
 app.get("/api/common-issues", async (req, res) => {
-  const prompt = `Provide a list of 5 very common car issues and their quick fixes in JSON format.
+  const prompt = `Provide a list of 8 essential vehicle maintenance tips and common issue resolutions to keep a modern car at maximum fitness.
+  Focus on preventitive care, longevity, and performance optimization.
+  Format as JSON:
   {
     "issues": [
-      { "title": "...", "symptoms": "...", "fix": "..." }
+      { 
+        "title": "Short title", 
+        "symptoms": "Condition it prevents or improves", 
+        "fix": "Actionable advice or quick fix" 
+      }
     ]
   }`;
 
@@ -145,7 +151,7 @@ app.get("/api/common-issues", async (req, res) => {
     });
     res.json(JSON.parse(response.text));
   } catch (error) {
-    res.status(500).json({ error: "Failed to fetch common issues" });
+    res.status(500).json({ error: "Failed to fetch knowledge base" });
   }
 });
 
