@@ -20,7 +20,16 @@ import {
   ChevronLeft,
   Cpu,
   CircleDot,
-  Dna
+  Dna,
+  Disc,
+  Settings,
+  Thermometer,
+  ShieldCheck,
+  Wind,
+  BatteryCharging,
+  Cloud,
+  Eye,
+  Activity as ActivityIcon
 } from 'lucide-react';
 import { cn } from './lib/utils';
 import type { DiagnosticResult, CommonIssue, Message, ChatResponse } from './types';
@@ -29,63 +38,243 @@ import { RCALadder } from './components/RCALadder';
 import { FlowChart } from './components/FlowChart';
 
 const ATLAS_DATA: Record<string, any> = {
-  "Engine": {
+  "Engine & Powertrain": {
     icon: <Wrench size={24} />,
     description: "Thermal management, mechanical timing, and internal combustion failures.",
     components: {
-      "Ignition Coil": {
-        steps: ["Degraded Insulation", "Voltage Arching", "Incomplete Fuel Burn", "Cylinder Misfire", "Unburnt Fuel in Exhaust", "Catalytic Converter Damage"],
-        description: "How a simple spark failure kills your expensive exhaust system."
+      "Engine Overheating": {
+        severity: "Critical",
+        commonCauses: "Coolant leak, thermostat failure, blocked radiator",
+        steps: ["Leak in Cooling Circuit", "Coolant Pressure Loss", "Localized Hotspots", "Aluminum Warping", "Head Gasket Breach", "Total Engine Seizure"],
       },
-      "Crank Shaft": {
-        steps: ["Low Oil Lubrication", "Bearing Friction Increase", "Heat Expansion", "Surface Scuffing", "Connecting Rod Seizure", "Total Block Failure"],
-        description: "The path from missing an oil change to an 'engine replacement' quote."
+      "Oil Pressure Loss": {
+        severity: "Critical",
+        commonCauses: "Oil pump failure, severe leak, worn bearings",
+        steps: ["Oil Pump Cavitation", "Inadequate Lubrication Film", "Metal-to-Metal Contact", "Bearing Surface Scuffing", "Connecting Rod Failure", "Block Penetration"],
       },
-      "Engine Head": {
-        steps: ["Thermostat Failure", "Coolant Circulation Stop", "Aluminum Warping", "Head Gasket Breach", "Coolant in Oil", "Hydro-locked Engine"],
-        description: "The cascading effects of overheating."
+      "Timing Belt failure": {
+        severity: "Critical",
+        commonCauses: "Wear, skipped teeth, tensioner failure",
+        steps: ["Belt Material Fatigue", "Tensioner Bearing Collapse", "Belt Tooth Shear", "Piston-to-Valve Collision", "Bent Valves", "Total Block Failure"],
+      },
+      "Turbocharger failure": {
+        severity: "High",
+        commonCauses: "Oil starvation, bearing wear, compressor surge",
+        steps: ["Oil Line Blockage", "Bearing Overheating", "Turbine Shaft Play", "Compressor Blade Contact", "Metal Shards in Intake", "Intercooler Contamination"],
+      },
+      "EGR Valve Clogging": {
+        severity: "Medium",
+        commonCauses: "Carbon deposit buildup from exhaust recirculation",
+        steps: ["Incomplete Combustion", "Soot Accumulation in Valve", "Actuator Mechanical Resistance", "Stuck Valve Position", "Incorrect Air-Fuel Ratio", "Rough Idle & Stalling"],
+      },
+      "PCV Valve Failure": {
+        severity: "Low",
+        commonCauses: "Blocked valve, oil consumption, rough idle",
+        steps: ["Oil Vapor Saturation", "Spring Mechanism Failure", "Crankcase Pressure Increase", "Seal Straining", "Oil Consumption Increase", "Idle Instability"],
       }
     }
   },
-  "Sensors": {
-    icon: <Activity size={24} />,
-    description: "Input signal errors leading to logic corruption and poor performance.",
+  "Fuel & Injection": {
+    icon: <Fuel size={24} />,
+    description: "Delivery and atomization of combustible fluids.",
     components: {
-      "MAF Sensor": {
-        steps: ["Contaminated Air Filter", "Dust on Heat Wire", "Incorrect Air Reading", "Lean Fuel Trim", "Engine Hesitation", "Stalling at Idle"],
-        description: "Dirty air leading to systemic breathing issues."
+      "Fuel Pump failure": {
+        severity: "Critical",
+        commonCauses: "Wear, running on low fuel, contamination",
+        steps: ["Electric Motor Heat Build-up", "Brush Wear", "Internal Impeller Wear", "Pressure Drop in Rail", "Lean Combustion", "Total Stall"],
       },
-      "O2 Sensor": {
-        steps: ["Oil Ash Contamination", "Slow Response Rate", "Rich/Lean Mixture Swing", "Excessive Fuel Usage", "Fouled Spark Plugs", "Rough Idle"],
-        description: "Corrupted feedback loops causing fuel inefficiency."
+      "HPFP Failure (GDI)": {
+        severity: "Critical",
+        commonCauses: "Wear, contaminated fuel, design flaw",
+        steps: ["Mechanical Cam Wear", "Internal Seal Leak", "Uncontrolled Rail Pressure", "Fuel System Pressure Spikes", "Direct Injector Damage", "Engine Fire Hazard"],
+      },
+      "EVAP System Leak": {
+        severity: "Medium",
+        commonCauses: "Cracked canister, loose fuel cap, solenoid failure",
+        steps: ["Plastic Canister Fatigue", "Gas Vapor Escape", "Purge Valve Logic Error", "Incorrect Manifold Pressure", "Fuel Trim Imbalance", "Check Engine Light"],
+      },
+      "Fuel Injector Clogging": {
+        severity: "High",
+        commonCauses: "Dirty fuel, carbon deposits, extended service",
+        steps: ["Fuel Additive Decay", "Tip Orifice Obstruction", "Irregular Spray Pattern", "Improper Atomization", "Cylinder Wall Washing", "Piston Ring Wear"],
+      },
+      "Fuel Filter Blockage": {
+        severity: "Medium",
+        commonCauses: "Particulate buildup from contaminated fuel",
+        steps: ["External Debris Ingress", "Filter Media Saturation", "Increased Pump Resistance", "Low Pressure Supply", "Engine Hesitation", "Sudden Stall under Load"],
       }
     }
   },
-  "ECU & Electronics": {
-    icon: <Cpu size={24} />,
-    description: "Brain of the machine. Software glitches and circuit failures.",
+  "Transmission": {
+    icon: <Settings size={24} />,
+    description: "Torque conversion and power distribution systems.",
     components: {
-      "Firmware Logic": {
-        steps: ["Checksum Error", "Sensor Data Conflict", "Default Maps Load", "Power Reduction Mode", "Gear Shift Timing Lag", "Jerky Acceleration"],
-        description: "The software-level defense mechanisms triggered by bugs."
+      "Gearbox Slipping": {
+        severity: "Critical",
+        commonCauses: "Low ATF, worn clutch packs, solenoid failure",
+        steps: ["Fluid Pressure Loss", "Clutch Plate Friction Heat", "Material Degradation", "Steel Plate Warping", "Loss of Torque Transfer", "Total Transmission Failure"],
       },
-      "Wiring Harness": {
-        steps: ["Insulation Fraying", "Moisture Incursion", "Intermittent Short", "CAN-Bus Noise", "Ghost Fault Codes", "Total System Shutdown"],
-        description: "The electrical infrastructure failure chain."
+      "CVT Belt Failure": {
+        severity: "Critical",
+        commonCauses: "Wear, overloading, fluid degradation",
+        steps: ["High Torque Load", "Metal Belt/Chain Stretch", "Pulley Surface Scoring", "Belt Slip & Debris", "Hydraulic Pressure Spike", "Total Loss of Drive"],
+      },
+      "DCT Jerking": {
+        severity: "High",
+        commonCauses: "Software issue, clutch wear, actuator fault",
+        steps: ["Initial Software Lag", "Actuator Over-compensation", "Harsh Clutch Engagement", "Synchronizer Stress", "Gear Tooth Wear", "Mechatronic Unit Overheat"],
+      },
+      "Clutch Wear (Manual)": {
+        severity: "High",
+        commonCauses: "Riding clutch, aggressive driving, age",
+        steps: ["Friction Disc Thinning", "Heat Glazing on Surface", "Pressure Plate Softening", "Torque Slippage", "Friction Smell", "Total Drive Disconnection"],
       }
     }
   },
-  "Wheels & Suspension": {
-    icon: <CircleDot size={24} />,
-    description: "Physical interface with the road. Alignment and structural safety.",
+  "Electronics": {
+    icon: <Zap size={24} />,
+    description: "The computational brain and electrical infrastructure.",
     components: {
-      "Tire Pressure": {
-        steps: ["Micro-leak in Valve", "Under-inflation", "Sidewall Flex Heat", "Internal Plies Separation", "Structural Blowout", "Loss of Control"],
-        description: "The silent transition from 'low' to 'danger'."
+      "ECU/PCM Fault": {
+        severity: "Critical",
+        commonCauses: "Water ingress, voltage spike, software corruption",
+        steps: ["Moisture Entry in Connector", "Corrosion on PCB Leads", "Short Circuit to Ground", "Signal Integrity Loss", "Microprocessor Reboot Loop", "Total Vehicle Deadlock"],
       },
-      "Alignment": {
-        steps: ["Bushing Degradation", "Suspension Sag", "Uneven Weight Distribution", "Scalloped Tire Wear", "Wheel Bearing Strain", "Hub Failure"],
-        description: "Mechanical stress propagation due to geometry."
+      "CAN Bus Fault": {
+        severity: "High",
+        commonCauses: "Wiring short, module failure, corrosion",
+        steps: ["Wiring Insulation Chafing", "Data Packet Collision", "Communication Timeouts", "System-wide Ghost Codes", "Limp Mode Activation", "Peripheral System Shutdown"],
+      },
+      "Alternator Failure": {
+        severity: "High",
+        commonCauses: "Bearing wear, diode failure, brush wear",
+        steps: ["Diode Thermal Fatigue", "AC Leaking into DC system", "Battery Voltage Depletion", "Electrical System Noise", "Power Steering Shutdown", "Engine Cut-out"],
+      }
+    }
+  },
+  "Braking System": {
+    icon: <Disc size={24} />,
+    description: "Hydraulic and electronic deceleration mechanics.",
+    components: {
+      "Master Cylinder Failure": {
+        severity: "Critical",
+        commonCauses: "Internal seal wear, fluid leak",
+        steps: ["Secondary Seal Bypass", "Internal Pressure Loss", "Pedal Sinks to Floor", "One Circuit Operation", "Total Hydraulic Failure", "Collison Risk"],
+      },
+      "ABS Module Failure": {
+        severity: "High",
+        commonCauses: "Wheel speed sensor fault, control unit failure",
+        steps: ["Sensor Connector Corrosion", "Corrupt Speed Logic", "Unintended ABS Activation", "Electronic Logic Shutdown", "Loss of Anti-lock Control", "Increased Braking Distance"],
+      },
+      "Brake Line Decay": {
+        severity: "High",
+        commonCauses: "Cracking, internal collapse, blocking flow",
+        steps: ["Rubber Oxidation", "Vibration Stress", "Internal Wall Swelling", "Fluid Flow Obstruction", "Uneven Braking", "Line Burst Under Pressure"],
+      }
+    }
+  },
+  "Suspension": {
+    icon: <Dna size={24} />,
+    description: "Geometry management and road-force dampening.",
+    components: {
+      "Ball Joint Failure": {
+        severity: "Critical",
+        commonCauses: "Grease loss, wear, impact damage",
+        steps: ["Dust Boot Breach", "Contamination Ingress", "Spherical Bearing Wear", "Excessive Axial Play", "Socket Separation", "Wheel Collapse During Drive"],
+      },
+      "Tie Rod End Failure": {
+        severity: "Critical",
+        commonCauses: "Wear, corrosion, impact",
+        steps: ["Grease Degradation", "Joint Loosening", "Alignment Angle Shift", "Vague Steering Input", "Wobble under Braking", "Steering Linkage Separation"],
+      },
+      "Shock Absorber Leak": {
+        severity: "High",
+        commonCauses: "Oil leak, worn seals, impact damage",
+        steps: ["Shaft Scoring", "Seal Failure", "Hydraulic Oil Loss", "Loss of Rebound Damping", "Secondary Spring Stress", "Control Loss on Bumps"],
+      }
+    }
+  },
+  "Cooling & HVAC": {
+    icon: <Thermometer size={24} />,
+    description: "Thermal regulation for passengers and engine.",
+    components: {
+      "Water Pump Failure": {
+        severity: "Critical",
+        commonCauses: "Bearing wear, impeller erosion, seal failure",
+        steps: ["Seal Fluid Weep", "Bearing Lubricant Wash", "Bearing Cage Collapse", "Impeller Oscillation", "Impeller Shedding", "Sudden Thermal Runaway"],
+      },
+      "Radiator Blockage": {
+        severity: "High",
+        commonCauses: "Corrosion, scale buildup, age",
+        steps: ["Coolant Electrolysis", "Scale Precipitate Formation", "Internal Core Clogging", "Reduced Flow Volume", "Delta Temperature Increase", "Head Gasket Failure"],
+      },
+      "AC Compressor Seizure": {
+        severity: "Medium",
+        commonCauses: "Low refrigerant, clutch failure, bearing seizure",
+        steps: ["Refrigerant Oil Dilution", "Internal Friction Heat", "Piston Scoring", "Metal Debris in Lines", "Clutch Overheating", "Serpentine Belt Snap"],
+      }
+    }
+  },
+  "ADAS & Safety": {
+    icon: <ShieldCheck size={24} />,
+    description: "Advanced driver assistance and active safety protocols.",
+    components: {
+      "Airbag Module Fault": {
+        severity: "Critical",
+        commonCauses: "Crash sensor failure, wiring fault, recall issue",
+        steps: ["Impact Sensor Logic Error", "Communication Link Failure", "SRS Lamp Activation", "Deployment System Lockout", "Loss of Occupant Protection", "Legal & Safety Risk"],
+      },
+      "Radar Misalignment": {
+        severity: "High",
+        commonCauses: "Collision, mounting vibration, temperature",
+        steps: ["Minor Physical Impact", "Logic Field-of-View Shift", "Incorrect Object Mapping", "Phantom Braking Response", "System Deactivation", "Loss of Collision Mitigation"],
+      },
+      "TPMS Failure": {
+        severity: "Medium",
+        commonCauses: "Battery dead in sensor, corrosion",
+        steps: ["Internal Battery Depletion", "Signal Strength Pulse Drop", "Intermittent Receiver Data", "Safety Warning Light", "Lack of Real-time Pressure Monitoring", "Increased Tire Failure Risk"],
+      }
+    }
+  },
+  "Exhaust": {
+    icon: <Wind size={24} />,
+    description: "Exhaust gas treatment and noise reduction.",
+    components: {
+      "Catalytic Failure": {
+        severity: "High",
+        commonCauses: "Overheating, oil burning, physical damage",
+        steps: ["Unburnt Fuel Exposure", "Substrate Overheating", "Ceramic Core Melting", "Exhaust Flow Restriction", "Turbocharger Strain", "Engine Power Loss"],
+      },
+      "DPF Clog (Diesel)": {
+        severity: "High",
+        commonCauses: "Short trips, low speed, regeneration failure",
+        steps: ["Excessive Soot Accumulation", "Failed Active Regeneration", "Differential Pressure Increase", "EGR Logic Corruption", "Limp Mode", "Compulsory Component Replacement"],
+      },
+      "Exhaust Manifold Crack": {
+        severity: "Medium",
+        commonCauses: "Thermal fatigue, sudden quenching",
+        steps: ["Thermal Expansion Cycles", "Micro-crack Formation", "Exhaust Leak Under Load", "Turbocharger Lag", "Incorrect O2 Sensor Readings", "Increased Fuel Consumption"],
+      }
+    }
+  },
+  "EV / Hybrid": {
+    icon: <BatteryCharging size={24} />,
+    description: "High-voltage storage and electric propulsion.",
+    components: {
+      "HV Battery Degradation": {
+        severity: "Critical",
+        commonCauses: "Age, thermal stress, deep discharge cycles",
+        steps: ["Dendrite Formation", "Internal Resistance Increase", "Inaccurate SoC Estimation", "Reduced Range Performance", "Cell Imbalance", "Battery Module Shutdown"],
+      },
+      "BMS Logic Fault": {
+        severity: "Critical",
+        commonCauses: "Software bug, sensor failure, cell imbalance",
+        steps: ["Cell Temperature Read Error", "Protective Relay Trip", "Charger Communication Loss", "System Fault Code", "Complete Drivetrain Lockout", "Service Center Required"],
+      },
+      "Electric Motor Winding": {
+        severity: "Critical",
+        commonCauses: "Overheating, insulation breakdown",
+        steps: ["Overcurrent Exposure", "Enamel Insulation Decay", "Internal Winding Short", "Magnetic Field Collapse", "Harsh Torque Ripple", "Motor Lock-up"],
       }
     }
   }
@@ -384,19 +573,22 @@ export default function App() {
           ) : (
             <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-zinc-950/40 custom-scrollbar flex flex-col min-h-0">
                 <div className="space-y-4 mb-4 text-center max-w-xl mx-auto shrink-0">
-                    <h2 className="text-2xl font-bold tracking-tight flex items-center justify-center gap-3">
-                      {atlasPath.length > 0 && (
-                        <button 
-                          onClick={() => setAtlasPath(prev => prev.slice(0, -1))}
-                          className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-orange-500 transition-all shrink-0"
-                        >
-                          <ChevronLeft size={20} />
-                        </button>
-                      )}
-                      Causality <span className="text-orange-500">Atlas</span>
-                    </h2>
+                    <div className="flex flex-col items-center gap-1 mb-2">
+                        <span className="text-[10px] font-mono font-bold text-orange-500 uppercase tracking-widest">Version 1.0 | May 2026</span>
+                        <h2 className="text-2xl font-bold tracking-tight flex items-center justify-center gap-3">
+                          {atlasPath.length > 0 && (
+                            <button 
+                              onClick={() => setAtlasPath(prev => prev.slice(0, -1))}
+                              className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-orange-500 transition-all shrink-0"
+                            >
+                              <ChevronLeft size={20} />
+                            </button>
+                          )}
+                          Causality <span className="text-orange-500">Atlas</span>
+                        </h2>
+                    </div>
                     <p className="text-sm text-zinc-500 leading-relaxed font-mono uppercase text-[10px] tracking-widest">
-                      {atlasPath.length === 0 ? "Map of Mechanical Failures" : atlasPath.join(' / ')}
+                      {atlasPath.length === 0 ? "Modern Vehicle Casualty Library" : atlasPath.join(' / ')}
                     </p>
                 </div>
 
@@ -440,11 +632,24 @@ export default function App() {
                             onClick={() => setAtlasPath([...atlasPath, key])}
                             className="p-6 bg-zinc-950 border border-zinc-800 rounded-2xl hover:border-orange-500/50 hover:bg-zinc-900 transition-all text-left group"
                           >
-                            <div className="flex items-center justify-between mb-4">
-                              <h3 className="text-lg font-bold group-hover:text-orange-500 transition-colors">{key}</h3>
-                              <ArrowRight size={16} className="text-zinc-700 group-hover:translate-x-1 group-hover:text-orange-500 transition-all" />
-                            </div>
-                            <p className="text-xs text-zinc-500 leading-relaxed">{data.description}</p>
+                            <div className="flex items-center justify-between mb-2">
+                             <h3 className="text-lg font-bold group-hover:text-orange-500 transition-colors">{key}</h3>
+                             <ArrowRight size={16} className="text-zinc-700 group-hover:translate-x-1 group-hover:text-orange-500 transition-all" />
+                          </div>
+                          <div className="flex items-center gap-2 mb-3">
+                             {data.severity && (
+                               <span className={cn(
+                                 "px-2 py-0.5 rounded-[4px] text-[9px] font-mono font-bold uppercase tracking-wider",
+                                 data.severity === 'Critical' ? "bg-red-500/10 text-red-500 border border-red-500/20" :
+                                 data.severity === 'High' ? "bg-orange-500/10 text-orange-500 border border-orange-500/20" :
+                                 "bg-blue-500/10 text-blue-500 border border-blue-500/20"
+                               )}>
+                                 {data.severity}
+                               </span>
+                             )}
+                          </div>
+                          <p className="text-xs text-zinc-500 leading-relaxed mb-1 italic">"{data.description || data.commonCauses}"</p>
+
                           </button>
                         ))}
                       </motion.div>
@@ -461,6 +666,7 @@ export default function App() {
                         <FlowChart 
                           title={atlasPath[1]} 
                           steps={ATLAS_DATA[atlasPath[0]].components[atlasPath[1]].steps} 
+                          severity={ATLAS_DATA[atlasPath[0]].components[atlasPath[1]].severity}
                         />
                         <div className="mt-8 p-4 bg-orange-500/5 border border-orange-500/10 rounded-xl">
                            <p className="text-xs text-orange-200/60 leading-relaxed italic text-center">

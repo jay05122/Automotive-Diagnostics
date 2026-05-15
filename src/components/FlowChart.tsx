@@ -5,14 +5,27 @@ import { cn } from "../lib/utils";
 interface FlowChartProps {
   steps: string[];
   title: string;
+  severity?: string;
 }
 
-export function FlowChart({ steps, title }: FlowChartProps) {
+export function FlowChart({ steps, title, severity }: FlowChartProps) {
   return (
     <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-2xl space-y-8">
-      <div className="flex items-center gap-3">
-        <Hexagon className="text-orange-500 fill-orange-500/10" size={24} />
-        <h3 className="text-lg font-bold tracking-tight text-zinc-100">{title}</h3>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Hexagon className="text-orange-500 fill-orange-500/10" size={24} />
+          <h3 className="text-lg font-bold tracking-tight text-zinc-100">{title}</h3>
+        </div>
+        {severity && (
+          <span className={cn(
+            "px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase",
+            severity === 'Critical' ? "bg-red-500/20 text-red-500" :
+            severity === 'High' ? "bg-orange-500/20 text-orange-500" :
+            "bg-blue-500/20 text-blue-500"
+          )}>
+            {severity} Severity
+          </span>
+        )}
       </div>
 
       <div className="relative flex flex-col items-center gap-6 py-4">
