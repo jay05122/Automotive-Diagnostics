@@ -1,0 +1,555 @@
+import { useState, useEffect, useRef } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Wrench, 
+  Car, 
+  Search, 
+  AlertTriangle, 
+  CheckCircle2, 
+  ChevronRight, 
+  History,
+  Activity,
+  Zap,
+  Fuel,
+  ArrowRight,
+  Send,
+  User,
+  Bot,
+  RefreshCcw,
+  MessageSquare,
+  ChevronLeft,
+  Cpu,
+  CircleDot,
+  Dna
+} from 'lucide-react';
+import { cn } from './lib/utils';
+import type { DiagnosticResult, CommonIssue, Message, ChatResponse } from './types';
+import { RCALadder } from './components/RCALadder';
+
+import { FlowChart } from './components/FlowChart';
+
+const ATLAS_DATA: Record<string, any> = {
+  "Engine": {
+    icon: <Wrench size={24} />,
+    description: "Thermal management, mechanical timing, and internal combustion failures.",
+    components: {
+      "Ignition Coil": {
+        steps: ["Degraded Insulation", "Voltage Arching", "Incomplete Fuel Burn", "Cylinder Misfire", "Unburnt Fuel in Exhaust", "Catalytic Converter Damage"],
+        description: "How a simple spark failure kills your expensive exhaust system."
+      },
+      "Crank Shaft": {
+        steps: ["Low Oil Lubrication", "Bearing Friction Increase", "Heat Expansion", "Surface Scuffing", "Connecting Rod Seizure", "Total Block Failure"],
+        description: "The path from missing an oil change to an 'engine replacement' quote."
+      },
+      "Engine Head": {
+        steps: ["Thermostat Failure", "Coolant Circulation Stop", "Aluminum Warping", "Head Gasket Breach", "Coolant in Oil", "Hydro-locked Engine"],
+        description: "The cascading effects of overheating."
+      }
+    }
+  },
+  "Sensors": {
+    icon: <Activity size={24} />,
+    description: "Input signal errors leading to logic corruption and poor performance.",
+    components: {
+      "MAF Sensor": {
+        steps: ["Contaminated Air Filter", "Dust on Heat Wire", "Incorrect Air Reading", "Lean Fuel Trim", "Engine Hesitation", "Stalling at Idle"],
+        description: "Dirty air leading to systemic breathing issues."
+      },
+      "O2 Sensor": {
+        steps: ["Oil Ash Contamination", "Slow Response Rate", "Rich/Lean Mixture Swing", "Excessive Fuel Usage", "Fouled Spark Plugs", "Rough Idle"],
+        description: "Corrupted feedback loops causing fuel inefficiency."
+      }
+    }
+  },
+  "ECU & Electronics": {
+    icon: <Cpu size={24} />,
+    description: "Brain of the machine. Software glitches and circuit failures.",
+    components: {
+      "Firmware Logic": {
+        steps: ["Checksum Error", "Sensor Data Conflict", "Default Maps Load", "Power Reduction Mode", "Gear Shift Timing Lag", "Jerky Acceleration"],
+        description: "The software-level defense mechanisms triggered by bugs."
+      },
+      "Wiring Harness": {
+        steps: ["Insulation Fraying", "Moisture Incursion", "Intermittent Short", "CAN-Bus Noise", "Ghost Fault Codes", "Total System Shutdown"],
+        description: "The electrical infrastructure failure chain."
+      }
+    }
+  },
+  "Wheels & Suspension": {
+    icon: <CircleDot size={24} />,
+    description: "Physical interface with the road. Alignment and structural safety.",
+    components: {
+      "Tire Pressure": {
+        steps: ["Micro-leak in Valve", "Under-inflation", "Sidewall Flex Heat", "Internal Plies Separation", "Structural Blowout", "Loss of Control"],
+        description: "The silent transition from 'low' to 'danger'."
+      },
+      "Alignment": {
+        steps: ["Bushing Degradation", "Suspension Sag", "Uneven Weight Distribution", "Scalloped Tire Wear", "Wheel Bearing Strain", "Hub Failure"],
+        description: "Mechanical stress propagation due to geometry."
+      }
+    }
+  }
+};
+
+export default function App() {
+  const [carModel, setCarModel] = useState('');
+  const [activeTab, setActiveTab] = useState<'chat' | 'library'>('chat');
+  const [atlasPath, setAtlasPath] = useState<string[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [commonIssues, setCommonIssues] = useState<CommonIssue[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [isDiagnosticStarted, setIsDiagnosticStarted] = useState(false);
+  
+  const chatEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetchCommonIssues();
+  }, []);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const fetchCommonIssues = async () => {
+    try {
+      const res = await fetch('/api/common-issues');
+      const data = await res.json();
+      setCommonIssues(data.issues || []);
+    } catch (err) {
+      console.error(err);
+      setCommonIssues([]);
+    }
+  };
+
+  const startDiagnostic = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!carModel) return;
+    setIsDiagnosticStarted(true);
+    setMessages([{
+      role: 'assistant',
+      content: `I'm ready to analyze your ${carModel}. Please describe the symptoms you're experiencing in detail.`
+    }]);
+  };
+
+  const handleSendMessage = async (e?: React.FormEvent, presetMessage?: string) => {
+    if (e) e.preventDefault();
+    const currentInput = presetMessage || input;
+    if (!currentInput || loading) return;
+
+    const userMessage: Message = { role: 'user', content: currentInput };
+    const newMessages = [...messages, userMessage];
+    setMessages(newMessages);
+    setInput('');
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch('/api/chat/diagnose', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ carModel, messages: newMessages }),
+      });
+      
+      if (!res.ok) throw new Error('Communication failure');
+      
+      const data: ChatResponse = await res.json();
+      
+      let aiContent = "";
+      if (data.type === 'clarification') {
+        aiContent = data.clarification?.question || "I need more information.";
+      } else if (data.type === 'diagnosis') {
+        aiContent = "I've completed my analysis based on our session. Review the findings below.";
+      }
+
+      setMessages(prev => [...prev, {
+        role: 'assistant',
+        content: aiContent,
+        data: data
+      }]);
+    } catch (err) {
+      setError('Neural link unstable. Calibration required.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetChat = () => {
+    setMessages([]);
+    setIsDiagnosticStarted(false);
+    setCarModel('');
+    setError(null);
+  };
+
+  return (
+    <div className="min-h-screen bg-[#09090b] text-zinc-100 font-sans selection:bg-orange-500/30">
+      {/* HUD Header */}
+      <header className="border-b border-zinc-800 bg-zinc-950/50 backdrop-blur-md sticky top-0 z-50">
+        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 bg-orange-600 rounded flex items-center justify-center shadow-[0_0_15px_rgba(234,88,12,0.4)] cursor-pointer" onClick={resetChat}>
+              <Wrench size={18} className="text-white" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold tracking-tight">AI MECHANIC</h1>
+              <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-[0.2em]">Conversational Diagnostic v4.0</p>
+            </div>
+          </div>
+          <div className="hidden md:flex items-center gap-6">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-mono text-emerald-500 uppercase tracking-wider">Session Active</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-6 py-12">
+        <div className="grid lg:grid-cols-[1fr_360px] gap-12 items-start min-h-[600px]">
+          
+          {/* Diagnostic Interface */}
+          <section className="flex flex-col h-[700px] bg-zinc-900/20 border border-zinc-800 rounded-2xl overflow-hidden backdrop-blur-sm">
+            <div className="flex border-b border-zinc-800">
+               <button 
+                 onClick={() => setActiveTab('chat')}
+                 className={cn(
+                   "flex-1 py-4 text-xs font-mono uppercase tracking-widest transition-all",
+                   activeTab === 'chat' ? "text-orange-500 bg-orange-500/5 shadow-[inset_0_-2px_0_theme(colors.orange.500)]" : "text-zinc-500 hover:text-zinc-300"
+                 )}
+               >
+                 Neural Diagnostic
+               </button>
+               <button 
+                 onClick={() => setActiveTab('library')}
+                 className={cn(
+                   "flex-1 py-4 text-xs font-mono uppercase tracking-widest transition-all",
+                   activeTab === 'library' ? "text-orange-500 bg-orange-500/5 shadow-[inset_0_-2px_0_theme(colors.orange.500)]" : "text-zinc-500 hover:text-zinc-300"
+                 )}
+               >
+                 Causality Library
+               </button>
+            </div>
+
+            {activeTab === 'chat' ? (
+              <div className="flex flex-col flex-1 min-h-0">
+                {!isDiagnosticStarted ? (
+              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-8">
+                <div className="space-y-4 max-w-lg">
+                  <h2 className="text-4xl font-bold tracking-tighter">Identify Your <span className="text-orange-500">Vehicle</span></h2>
+                  <p className="text-zinc-400">Specify your make and model to begin our expert diagnostic session.</p>
+                </div>
+                <form onSubmit={startDiagnostic} className="w-full max-w-md space-y-4 relative z-20">
+                  <div className="relative">
+                    <Car className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
+                    <input 
+                      type="text" 
+                      autoFocus
+                      placeholder="e.g. 2021 Toyota Corolla"
+                      className="w-full h-14 bg-zinc-950 border border-zinc-700/50 rounded-xl pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all font-medium text-white"
+                      value={carModel}
+                      onChange={(e) => setCarModel(e.target.value)}
+                    />
+                  </div>
+                  <button 
+                    disabled={!carModel}
+                    className="w-full h-14 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-bold flex items-center justify-center gap-3 transition-all text-white shadow-lg shadow-orange-900/20"
+                  >
+                    START DIAGNOSTIC <ArrowRight size={18} />
+                  </button>
+                </form>
+                <div className="grid grid-cols-2 gap-4 w-full max-w-md opacity-40">
+                   <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-lg flex items-center gap-2 text-[10px] font-mono">
+                      <Zap size={12} /> VOLTAGE: 12.8V
+                   </div>
+                   <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-lg flex items-center gap-2 text-[10px] font-mono">
+                      <Fuel size={12} /> MIXTURE: OPTIMAL
+                   </div>
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col min-h-0">
+                {/* Chat History */}
+                <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                   {messages && messages.length > 0 && messages.map((msg, i) => (
+                     <div key={i} className={cn(
+                       "flex w-full gap-4",
+                       msg.role === 'user' ? "flex-row-reverse" : "flex-row"
+                     )}>
+                        <div className={cn(
+                          "w-8 h-8 rounded shrink-0 flex items-center justify-center",
+                          msg.role === 'user' ? "bg-zinc-800" : "bg-orange-600"
+                        )}>
+                           {msg.role === 'user' ? <User size={16} /> : <Bot size={16} />}
+                        </div>
+                        <div className={cn(
+                          "max-w-[85%] space-y-4",
+                          msg.role === 'user' ? "items-end" : "items-start"
+                        )}>
+                           <div className={cn(
+                             "p-4 rounded-2xl text-sm leading-relaxed",
+                             msg.role === 'user' ? "bg-zinc-100 text-zinc-950 font-medium" : "bg-zinc-800/50 border border-zinc-700/50 text-zinc-200"
+                           )}>
+                              {msg.content}
+                           </div>
+
+                           {/* AI Data Content (Clarification or Diagnosis) */}
+                           {msg.data && (
+                             <motion.div 
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className="mt-4 space-y-4"
+                             >
+                               {msg.data.type === 'clarification' && msg.data.clarification?.options && (
+                                 <div className="flex flex-wrap gap-2">
+                                    {msg.data.clarification.options.map((opt, oIdx) => (
+                                      <button 
+                                        key={oIdx}
+                                        onClick={() => handleSendMessage(undefined, opt)}
+                                        className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white rounded-full text-xs font-medium transition-all"
+                                      >
+                                        {opt}
+                                      </button>
+                                    ))}
+                                 </div>
+                               )}
+
+                               {msg.data.type === 'diagnosis' && msg.data.diagnosis?.possibleIssues && (
+                                 <div className="grid gap-6 mt-6">
+                                    {msg.data.diagnosis.possibleIssues.map((issue, idx) => (
+                                      <div key={idx} className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+                                        <div className="p-6">
+                                          <div className="flex items-center justify-between mb-4">
+                                            <span className={cn(
+                                              "px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase",
+                                              issue.probability === 'High' ? "bg-orange-500/20 text-orange-500" : "bg-blue-500/20 text-blue-500"
+                                            )}>
+                                              {issue.probability} Confidence
+                                            </span>
+                                            <Activity size={14} className="text-zinc-600" />
+                                          </div>
+                                          <h4 className="text-xl font-bold mb-3">{issue.issue}</h4>
+                                          <p className="text-zinc-400 text-sm mb-6 leading-relaxed">{issue.explanation}</p>
+                                          
+                                          <div className="grid sm:grid-cols-2 gap-3 mb-6">
+                                              {issue.steps?.map((step, sIdx) => (
+                                                  <div key={sIdx} className="p-3 bg-zinc-950 rounded-lg border border-zinc-800 text-[11px] text-zinc-300 flex items-start gap-2">
+                                                      <CheckCircle2 size={12} className="mt-0.5 text-emerald-500 shrink-0" />
+                                                      {step}
+                                                  </div>
+                                              ))}
+                                          </div>
+                                          <RCALadder rca={issue.rca} />
+                                        </div>
+                                      </div>
+                                    ))}
+                                 </div>
+                               )}
+                             </motion.div>
+                           )}
+                        </div>
+                     </div>
+                   ))}
+                   <div ref={chatEndRef} />
+                </div>
+
+                {/* Input Controls */}
+                <div className="p-6 border-t border-zinc-800 bg-zinc-950/20">
+                   {error && (
+                     <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-500 text-xs flex items-center gap-2">
+                        <AlertTriangle size={14} /> {error}
+                     </div>
+                   )}
+                   <form onSubmit={handleSendMessage} className="flex gap-4">
+                      <input 
+                        type="text"
+                        autoFocus
+                        placeholder="Type your response or symptom details..."
+                        className="flex-1 bg-zinc-950 border border-zinc-700/50 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all text-sm text-white"
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        disabled={loading}
+                      />
+                      <button 
+                        disabled={loading || !input}
+                        className="w-12 h-12 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 rounded-xl flex items-center justify-center transition-all shrink-0 shadow-lg shadow-orange-900/10 text-white"
+                      >
+                         {loading ? <RefreshCcw size={20} className="animate-spin" /> : <Send size={20} />}
+                      </button>
+                   </form>
+                </div>
+              </div>
+            )}
+            </div>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-6 space-y-8 bg-zinc-950/40 custom-scrollbar flex flex-col min-h-0">
+                <div className="space-y-4 mb-4 text-center max-w-xl mx-auto shrink-0">
+                    <h2 className="text-2xl font-bold tracking-tight flex items-center justify-center gap-3">
+                      {atlasPath.length > 0 && (
+                        <button 
+                          onClick={() => setAtlasPath(prev => prev.slice(0, -1))}
+                          className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-orange-500 transition-all shrink-0"
+                        >
+                          <ChevronLeft size={20} />
+                        </button>
+                      )}
+                      Causality <span className="text-orange-500">Atlas</span>
+                    </h2>
+                    <p className="text-sm text-zinc-500 leading-relaxed font-mono uppercase text-[10px] tracking-widest">
+                      {atlasPath.length === 0 ? "Map of Mechanical Failures" : atlasPath.join(' / ')}
+                    </p>
+                </div>
+
+                <div className="flex-1 min-h-0">
+                  <AnimatePresence mode="wait">
+                    {atlasPath.length === 0 && (
+                      <motion.div 
+                        key="categories"
+                        initial={{ opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -20 }}
+                        className="grid sm:grid-cols-2 gap-4"
+                      >
+                        {Object.entries(ATLAS_DATA).map(([key, data]) => (
+                          <button 
+                            key={key}
+                            onClick={() => setAtlasPath([key])}
+                            className="p-6 bg-zinc-900 border border-zinc-800 rounded-2xl hover:border-orange-500/50 hover:bg-zinc-800/50 transition-all text-left group"
+                          >
+                            <div className="w-12 h-12 rounded-xl bg-orange-600/10 flex items-center justify-center text-orange-500 mb-4 group-hover:scale-110 transition-transform">
+                              {data.icon}
+                            </div>
+                            <h3 className="text-lg font-bold mb-2 group-hover:text-orange-500 transition-colors">{key}</h3>
+                            <p className="text-xs text-zinc-500 leading-relaxed">{data.description}</p>
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+
+                    {atlasPath.length === 1 && (
+                      <motion.div 
+                        key="components"
+                        initial={{ opacity: 0, x: 20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -20 }}
+                        className="grid sm:grid-cols-2 gap-4"
+                      >
+                        {Object.entries(ATLAS_DATA[atlasPath[0]].components).map(([key, data]: [string, any]) => (
+                          <button 
+                            key={key}
+                            onClick={() => setAtlasPath([...atlasPath, key])}
+                            className="p-6 bg-zinc-950 border border-zinc-800 rounded-2xl hover:border-orange-500/50 hover:bg-zinc-900 transition-all text-left group"
+                          >
+                            <div className="flex items-center justify-between mb-4">
+                              <h3 className="text-lg font-bold group-hover:text-orange-500 transition-colors">{key}</h3>
+                              <ArrowRight size={16} className="text-zinc-700 group-hover:translate-x-1 group-hover:text-orange-500 transition-all" />
+                            </div>
+                            <p className="text-xs text-zinc-500 leading-relaxed">{data.description}</p>
+                          </button>
+                        ))}
+                      </motion.div>
+                    )}
+
+                    {atlasPath.length === 2 && (
+                      <motion.div 
+                        key="flow"
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.95 }}
+                        className="max-w-2xl mx-auto"
+                      >
+                        <FlowChart 
+                          title={atlasPath[1]} 
+                          steps={ATLAS_DATA[atlasPath[0]].components[atlasPath[1]].steps} 
+                        />
+                        <div className="mt-8 p-4 bg-orange-500/5 border border-orange-500/10 rounded-xl">
+                           <p className="text-xs text-orange-200/60 leading-relaxed italic text-center">
+                             "This causality chain represents common propagation for this fault. Environmental factors and vehicle age may accelerate these steps."
+                           </p>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* Side Panel */}
+          <aside className="space-y-8 overflow-y-auto max-h-full pb-4">
+             <div className="p-6 bg-zinc-900/50 border border-zinc-800 rounded-2xl">
+                <h3 className="text-xs font-bold uppercase tracking-widest mb-6 flex items-center gap-2 text-zinc-500">
+                    <History size={14} /> System Profile
+                </h3>
+                {isDiagnosticStarted ? (
+                  <div className="space-y-4">
+                     <div className="p-3 bg-zinc-950 rounded-lg border border-zinc-800">
+                        <p className="text-[10px] font-mono text-zinc-500 uppercase mb-1">Target Vehicle</p>
+                        <p className="text-sm font-bold text-orange-500">{carModel}</p>
+                     </div>
+                     <div className="p-3 bg-zinc-950 rounded-lg border border-zinc-800">
+                        <p className="text-[10px] font-mono text-zinc-500 uppercase mb-1">Session Data</p>
+                        <p className="text-xs text-zinc-400">{messages.length} Exchanges Recorded</p>
+                     </div>
+                     <button 
+                       onClick={resetChat}
+                       className="w-full py-2 text-[10px] font-mono uppercase text-zinc-500 hover:text-white transition-colors"
+                     >
+                       Terminating session...
+                     </button>
+                  </div>
+                ) : (
+                  <p className="text-xs text-zinc-500 italic">No active telemetry signal detected.</p>
+                )}
+             </div>
+
+             <div className="p-6 bg-zinc-900 border border-emerald-500/10 rounded-2xl">
+                <h3 className="text-sm font-bold uppercase tracking-widest mb-6 flex items-center gap-2">
+                    <Wrench size={16} className="text-emerald-500" /> Support & Parts
+                </h3>
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <p className="text-[10px] font-mono text-zinc-500 uppercase">Founder & Master Mechanic</p>
+                    <p className="text-sm font-bold text-zinc-200">Ajay Kumar Singh</p>
+                    <p className="text-xs text-orange-500 font-mono">+91 9910000673</p>
+                  </div>
+                  
+                  <div className="pt-2 border-t border-zinc-800">
+                    <p className="text-[10px] font-mono text-zinc-500 uppercase mb-2">Spare Parts Procurement</p>
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      Looking for New or Old spare parts? Contact us directly for verified components.
+                    </p>
+                    <a 
+                      href="https://wa.me/919910000673" 
+                      target="_blank" 
+                      rel="noreferrer"
+                      className="mt-3 w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold uppercase flex items-center justify-center gap-2 transition-colors"
+                    >
+                      Contact via WhatsApp
+                    </a>
+                  </div>
+                </div>
+             </div>
+
+             <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-2xl">
+                <h3 className="text-sm font-bold uppercase tracking-widest mb-6 flex items-center gap-2">
+                    <MessageSquare size={16} className="text-orange-500" /> Knowledge Base
+                </h3>
+                <div className="space-y-6">
+                  {commonIssues && commonIssues.length > 0 && commonIssues.map((issue, i) => (
+                    <div key={i} className="space-y-2">
+                       <p className="text-xs font-bold text-zinc-200 uppercase tracking-tight">{issue.title}</p>
+                       <p className="text-[10px] text-zinc-500 leading-snug">{issue.symptoms}</p>
+                       <div className="flex items-center gap-2 bg-emerald-500/5 p-2 rounded border border-emerald-500/10 text-[10px] text-emerald-500 font-mono">
+                          <Zap size={10} /> {issue.fix}
+                       </div>
+                    </div>
+                  ))}
+                </div>
+             </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+}
