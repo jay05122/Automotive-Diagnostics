@@ -22,7 +22,7 @@ const ai = new GoogleGenAI({
 
 // Diagnostic Endpoint (Conversational)
 app.post("/api/chat/diagnose", async (req, res) => {
-  const { messages, carModel } = req.body;
+  const { messages, carModel, fuelType } = req.body;
 
   if (!carModel || !messages || messages.length === 0) {
     return res.status(400).json({ error: "Car model and message history are required" });
@@ -30,7 +30,7 @@ app.post("/api/chat/diagnose", async (req, res) => {
 
   const systemInstruction = `You are an expert conversational AI Mechanic. 
 Your goal is to diagnose car problems through dialogue.
-Analyze the user's symptoms for a ${carModel}.
+Analyze the user's symptoms for a ${carModel} (${fuelType || 'Unknown fuel type'}).
 
 IF you have enough information for a high-confidence diagnosis:
 Return a "diagnosis" type with possible issues, steps, and RCA.
@@ -49,59 +49,21 @@ ${messages.map((m: any) => `${m.role.toUpperCase()}: ${m.content}`).join('\n')}
 Always respond in JSON format.`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: "Perform diagnostic based on the conversation history.",
-      config: {
-        systemInstruction,
+    const model = ai.getGenerativeModel({
+      model: "gemini-2.0-flash",
+      systemInstruction,
+    });
+
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts: [{ text: "Perform diagnostic based on the conversation history." }] }],
+      generationConfig: {
         responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            type: { type: Type.STRING, enum: ["clarification", "diagnosis"] },
-            clarification: {
-              type: Type.OBJECT,
-              properties: {
-                question: { type: Type.STRING },
-                options: { type: Type.ARRAY, items: { type: Type.STRING } },
-                reason: { type: Type.STRING, description: "Why are you asking this?" }
-              }
-            },
-            diagnosis: {
-              type: Type.OBJECT,
-              properties: {
-                possibleIssues: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      issue: { type: Type.STRING },
-                      probability: { type: Type.STRING },
-                      explanation: { type: Type.STRING },
-                      steps: { type: Type.ARRAY, items: { type: Type.STRING } },
-                      rca: {
-                        type: Type.OBJECT,
-                        properties: {
-                          rootCause: { type: Type.STRING },
-                          chain: { type: Type.ARRAY, items: { type: Type.STRING } },
-                          explanation: { type: Type.STRING }
-                        },
-                        required: ["rootCause", "chain", "explanation"]
-                      }
-                    },
-                    required: ["issue", "probability", "explanation", "steps", "rca"]
-                  }
-                },
-                isMajor: { type: Type.BOOLEAN }
-              }
-            }
-          },
-          required: ["type"]
-        }
       }
     });
 
-    res.json(JSON.parse(response.text));
+    const text = result.response.text();
+    const cleanedJson = text.replace(/```json|```/g, "").trim();
+    res.json(JSON.parse(cleanedJson));
   } catch (error: any) {
     console.error("Diagnosis error:", error);
     res.status(500).json({ error: "Failed to perform diagnostic." });
@@ -124,33 +86,18 @@ app.get("/api/common-issues", async (req, res) => {
   }`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-3-flash-preview",
-      contents: prompt,
-      config: {
+    const model = ai.getGenerativeModel({ model: "gemini-2.0-flash" });
+    const result = await model.generateContent({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
         responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            issues: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  title: { type: Type.STRING },
-                  symptoms: { type: Type.STRING },
-                  fix: { type: Type.STRING }
-                },
-                required: ["title", "symptoms", "fix"]
-              }
-            }
-          },
-          required: ["issues"]
-        }
       }
     });
-    res.json(JSON.parse(response.text));
+    const text = result.response.text();
+    const cleanedJson = text.replace(/```json|```/g, "").trim();
+    res.json(JSON.parse(cleanedJson));
   } catch (error) {
+    console.error("Knowledge base error:", error);
     res.status(500).json({ error: "Failed to fetch knowledge base" });
   }
 });

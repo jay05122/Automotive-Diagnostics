@@ -1,6 +1,6 @@
 {
-  "name": "AI Mechanic",
-  "description": "Smart diagnostic tool for cars. Enter symptoms to receive potential solutions, detailed fix steps, and root cause analysis.",
+  "name": "Autometric",
+  "description": "Your Own Personal AI Mechanic. Smart diagnostic tool for cars. Enter symptoms to receive potential solutions, detailed fix steps, and root cause analysis.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

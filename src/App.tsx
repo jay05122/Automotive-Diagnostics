@@ -47,6 +47,21 @@ const ATLAS_DATA: Record<string, any> = {
         commonCauses: "Coolant leak, thermostat failure, blocked radiator",
         steps: ["Leak in Cooling Circuit", "Coolant Pressure Loss", "Localized Hotspots", "Aluminum Warping", "Head Gasket Breach", "Total Engine Seizure"],
       },
+      "Ignition Coil": {
+        severity: "High",
+        commonCauses: "Age, heat stress, moisture, faulty spark plugs",
+        steps: ["Internal Insulation Breakdown", "Voltage Leakage/Arcing", "Weak Spark Event", "Cylinder Misfire", "Unburnt Fuel in Exhaust", "Catalytic Converter Overheat"],
+      },
+      "Crank Shaft": {
+        severity: "Critical",
+        commonCauses: "Oil starvation, contaminated oil, bearing wear",
+        steps: ["Lubrication Film Failure", "Boundary Friction Increase", "Thermal Expansion of Bearing", "Spinning Bearing", "Connecting Rod Failure", "Piston Ejection"],
+      },
+      "Engine Head": {
+        severity: "Critical",
+        commonCauses: "Overheating, freeze event, manufacturing defect",
+        steps: ["Thermal Stress Cycling", "Micro-crack Formation", "Coolant-to-Oil Internal Leak", "Hydro-locking (Incompressible fluid)", "Bent Conn-rods", "Total Block Rupture"],
+      },
       "Oil Pressure Loss": {
         severity: "Critical",
         commonCauses: "Oil pump failure, severe leak, worn bearings",
@@ -277,17 +292,51 @@ const ATLAS_DATA: Record<string, any> = {
         steps: ["Overcurrent Exposure", "Enamel Insulation Decay", "Internal Winding Short", "Magnetic Field Collapse", "Harsh Torque Ripple", "Motor Lock-up"],
       }
     }
+  },
+  "Wheels & Tires": {
+    icon: <CircleDot size={24} />,
+    description: "Physical interface with the road and rotational balance.",
+    components: {
+      "Wheel Bearing failure": {
+        severity: "High",
+        commonCauses: "Normal wear, impact damage, water ingress",
+        steps: ["Seal degradation", "Grease contamination", "Race pitting", "Heat build-up", "Audible drone", "Wheel hub seizure"],
+      },
+      "Tire Pressure loss": {
+        severity: "Critical",
+        commonCauses: "Puncture, valve leak, rim damage",
+        steps: ["Pressure drop", "Sidewall flex", "Heat generation", "Structural separation", "Loss of lateral grip", "Blowout"],
+      }
+    }
   }
 };
 
 export default function App() {
   const [carModel, setCarModel] = useState('');
+  const [fuelType, setFuelType] = useState<'Petrol' | 'Diesel' | 'EV' | ''>('');
   const [activeTab, setActiveTab] = useState<'chat' | 'library'>('chat');
   const [atlasPath, setAtlasPath] = useState<string[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [commonIssues, setCommonIssues] = useState<CommonIssue[]>([]);
+  const [commonIssues, setCommonIssues] = useState<CommonIssue[]>([
+    {
+      title: "OIL HEALTH",
+      symptoms: "Prevents internal friction and sludge buildup.",
+      fix: "Change full synthetic oil every 7,500 miles. Visual check every month."
+    },
+    {
+      title: "COOLING INTEGRITY",
+      symptoms: "Prevents head gasket failure and engine warping.",
+      fix: "Flush coolant every 3 years. Check for micro-leaks in radiator hoses."
+    },
+    {
+      title: "BRAKE PERFORMANCE",
+      symptoms: "Ensures maximum stopping power and safety.",
+      fix: "Inspect pads every 10k miles. Flush brake fluid every 2 years or 30k miles."
+    }
+  ]);
+  const [loadingKnowledge, setLoadingKnowledge] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isDiagnosticStarted, setIsDiagnosticStarted] = useState(false);
   
@@ -302,13 +351,18 @@ export default function App() {
   }, [messages]);
 
   const fetchCommonIssues = async () => {
+    setLoadingKnowledge(true);
     try {
       const res = await fetch('/api/common-issues');
+      if (!res.ok) throw new Error('API unreachable');
       const data = await res.json();
-      setCommonIssues(data.issues || []);
+      if (data.issues && data.issues.length > 0) {
+        setCommonIssues(data.issues);
+      }
     } catch (err) {
-      console.error(err);
-      setCommonIssues([]);
+      console.error("Knowledge base fetch failed, using fallback tips:", err);
+    } finally {
+      setLoadingKnowledge(false);
     }
   };
 
@@ -338,7 +392,7 @@ export default function App() {
       const res = await fetch('/api/chat/diagnose', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ carModel, messages: newMessages }),
+        body: JSON.stringify({ carModel, fuelType, messages: newMessages }),
       });
       
       if (!res.ok) throw new Error('Communication failure');
@@ -381,8 +435,8 @@ export default function App() {
               <Wrench size={18} className="text-white" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight">AI MECHANIC</h1>
-              <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-[0.2em]">Conversational Diagnostic v4.0</p>
+              <h1 className="text-lg font-bold tracking-tight">AUTOMETRIC</h1>
+              <p className="text-[10px] font-mono text-zinc-500 uppercase tracking-[0.2em]">Your Own Personal AI Mechanic</p>
             </div>
           </div>
           <div className="hidden md:flex items-center gap-6">
@@ -440,21 +494,32 @@ export default function App() {
                       onChange={(e) => setCarModel(e.target.value)}
                     />
                   </div>
+                  
+                  <div className="grid grid-cols-3 gap-2">
+                    {['Petrol', 'Diesel', 'EV'].map((type) => (
+                      <button
+                        key={type}
+                        type="button"
+                        onClick={() => setFuelType(type as any)}
+                        className={cn(
+                          "py-3 rounded-xl border text-[10px] font-bold uppercase transition-all",
+                          fuelType === type 
+                            ? "bg-orange-600 border-orange-500 text-white shadow-lg shadow-orange-900/20" 
+                            : "bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-700"
+                        )}
+                      >
+                        {type}
+                      </button>
+                    ))}
+                  </div>
+
                   <button 
-                    disabled={!carModel}
+                    disabled={!carModel || !fuelType}
                     className="w-full h-14 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-bold flex items-center justify-center gap-3 transition-all text-white shadow-lg shadow-orange-900/20"
                   >
                     START DIAGNOSTIC <ArrowRight size={18} />
                   </button>
                 </form>
-                <div className="grid grid-cols-2 gap-4 w-full max-w-md opacity-40">
-                   <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-lg flex items-center gap-2 text-[10px] font-mono">
-                      <Zap size={12} /> VOLTAGE: 12.8V
-                   </div>
-                   <div className="p-3 bg-zinc-900 border border-zinc-800 rounded-lg flex items-center gap-2 text-[10px] font-mono">
-                      <Fuel size={12} /> MIXTURE: OPTIMAL
-                   </div>
-                </div>
               </div>
             ) : (
               <div className="flex-1 flex flex-col min-h-0">
@@ -715,8 +780,8 @@ export default function App() {
                 </h3>
                 <div className="space-y-4">
                   <div className="space-y-1">
-                    <p className="text-[10px] font-mono text-zinc-500 uppercase">Founder & Master Mechanic</p>
-                    <p className="text-sm font-bold text-zinc-200">Ajay Kumar Singh</p>
+                    <p className="text-[10px] font-mono text-zinc-500 uppercase">Founder</p>
+                    <p className="text-sm font-bold text-zinc-200">Ajay Singh</p>
                     <p className="text-xs text-orange-500 font-mono">+91 9910000673</p>
                   </div>
                   
@@ -737,13 +802,23 @@ export default function App() {
                 </div>
              </div>
 
-             <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-2xl">
-                <h3 className="text-sm font-bold uppercase tracking-widest mb-6 flex items-center gap-2">
-                    <ActivityIcon size={16} className="text-orange-500" /> Maintenance & Fitness
+              <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-2xl relative overflow-hidden h-80 flex flex-col">
+                <h3 className="text-sm font-bold uppercase tracking-widest mb-6 flex items-center justify-between gap-2 shrink-0">
+                    <span className="flex items-center gap-2"><ActivityIcon size={16} className="text-orange-500" /> Maintenance & Fitness</span>
+                    {loadingKnowledge && <RefreshCcw size={12} className="text-zinc-600 animate-spin" />}
                 </h3>
-                <div className="space-y-6">
-                  {commonIssues && commonIssues.length > 0 ? (
-                    commonIssues.map((issue, i) => (
+                <div className="flex-1 overflow-hidden relative">
+                  <motion.div 
+                    animate={{ y: [0, -400] }}
+                    transition={{ 
+                      repeat: Infinity, 
+                      duration: 30, 
+                      ease: "linear" 
+                    }}
+                    className="space-y-6 absolute w-full"
+                  >
+                    {/* Double the list for seamless loop */}
+                    {[...commonIssues, ...commonIssues].map((issue, i) => (
                       <div key={i} className="group space-y-2 pb-4 border-b border-zinc-800/50 last:border-0 last:pb-0">
                          <p className="text-[10px] font-bold text-orange-500 uppercase tracking-tighter opacity-70 group-hover:opacity-100 transition-opacity">{issue.title}</p>
                          <p className="text-[11px] font-medium text-zinc-100 leading-snug">{issue.symptoms}</p>
@@ -752,13 +827,8 @@ export default function App() {
                             <p className="text-[10px] text-zinc-400 leading-tight italic">{issue.fix}</p>
                          </div>
                       </div>
-                    ))
-                  ) : (
-                    <div className="py-8 text-center space-y-3">
-                      <RefreshCcw size={20} className="mx-auto text-zinc-700 animate-spin" />
-                      <p className="text-[10px] text-zinc-500 font-mono uppercase tracking-widest">Optimizing Guide...</p>
-                    </div>
-                  )}
+                    ))}
+                  </motion.div>
                 </div>
              </div>
           </aside>
