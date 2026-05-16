@@ -395,9 +395,18 @@ export default function App() {
         body: JSON.stringify({ carModel, fuelType, messages: newMessages }),
       });
       
-      if (!res.ok) throw new Error('Communication failure');
-      
-      const data: ChatResponse = await res.json();
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (res.status === 429 || data.error === "QUOTA_EXHAUSTED") {
+            setMessages(prev => [...prev, {
+              role: 'assistant',
+              content: data.message || 'The neural diagnostic buffer is saturated. My cognitive processors need a brief cooldown period (approx. 60s) before further analysis can continue.',
+            }]);
+            return;
+        }
+        throw new Error('Communication failure');
+      }
       
       let aiContent = "";
       if (data.type === 'clarification') {
@@ -411,8 +420,8 @@ export default function App() {
         content: aiContent,
         data: data
       }]);
-    } catch (err) {
-      setError('Neural link unstable. Calibration required.');
+    } catch (err: any) {
+      setError(err.message || 'Neural link unstable. Calibration required.');
     } finally {
       setLoading(false);
     }
@@ -452,8 +461,8 @@ export default function App() {
         <div className="grid lg:grid-cols-[1fr_360px] gap-12 items-start min-h-[600px]">
           
           {/* Diagnostic Interface */}
-          <section className="flex flex-col h-[700px] bg-zinc-900/20 border border-zinc-800 rounded-2xl overflow-hidden backdrop-blur-sm">
-            <div className="flex border-b border-zinc-800">
+          <section className="flex flex-col h-[700px] bg-zinc-900/20 border border-zinc-800 rounded-2xl overflow-hidden backdrop-blur-sm relative scanline">
+            <div className="flex border-b border-zinc-800 relative z-20">
                <button 
                  onClick={() => setActiveTab('chat')}
                  className={cn(
@@ -479,47 +488,73 @@ export default function App() {
                 {!isDiagnosticStarted ? (
               <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-8">
                 <div className="space-y-4 max-w-lg">
-                  <h2 className="text-4xl font-bold tracking-tighter">Identify Your <span className="text-orange-500">Vehicle</span></h2>
-                  <p className="text-zinc-400">Specify your make and model to begin our expert diagnostic session.</p>
+                  <h2 className="text-4xl font-bold tracking-tighter uppercase italic">Autometric <span className="text-orange-500">Diagnostic</span></h2>
+                  <p className="text-zinc-400 font-mono text-[10px] uppercase tracking-widest">Connect your vehicle telemetry to begin neural analysis</p>
                 </div>
-                <form onSubmit={startDiagnostic} className="w-full max-w-md space-y-4 relative z-20">
-                  <div className="relative">
-                    <Car className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
-                    <input 
-                      type="text" 
-                      autoFocus
-                      placeholder="e.g. 2021 Toyota Corolla"
-                      className="w-full h-14 bg-zinc-950 border border-zinc-700/50 rounded-xl pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all font-medium text-white"
-                      value={carModel}
-                      onChange={(e) => setCarModel(e.target.value)}
-                    />
+                <form onSubmit={startDiagnostic} className="w-full max-w-md space-y-6 relative z-20">
+                  <div className="relative group">
+                    <div className="absolute -inset-1 bg-gradient-to-r from-orange-500 to-orange-800 rounded-xl blur opacity-25 group-hover:opacity-40 transition-opacity"></div>
+                    <div className="relative">
+                      <Car className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-600" size={18} />
+                      <input 
+                        type="text" 
+                        autoFocus
+                        placeholder="Year / Make / Model"
+                        className="w-full h-16 bg-zinc-950 border border-zinc-700/50 rounded-xl pl-12 pr-4 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all font-bold text-white placeholder:text-zinc-700"
+                        value={carModel}
+                        onChange={(e) => setCarModel(e.target.value)}
+                      />
+                    </div>
                   </div>
                   
-                  <div className="grid grid-cols-3 gap-2">
-                    {['Petrol', 'Diesel', 'EV'].map((type) => (
-                      <button
-                        key={type}
-                        type="button"
-                        onClick={() => setFuelType(type as any)}
-                        className={cn(
-                          "py-3 rounded-xl border text-[10px] font-bold uppercase transition-all",
-                          fuelType === type 
-                            ? "bg-orange-600 border-orange-500 text-white shadow-lg shadow-orange-900/20" 
-                            : "bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-700"
-                        )}
-                      >
-                        {type}
-                      </button>
-                    ))}
+                  <div className="space-y-2">
+                    <p className="text-[9px] font-bold text-zinc-600 uppercase tracking-widest pl-2">Propulsion Matrix</p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {['Petrol', 'Diesel', 'EV'].map((type) => (
+                        <button
+                          key={type}
+                          type="button"
+                          onClick={() => setFuelType(type as any)}
+                          className={cn(
+                            "py-4 rounded-xl border text-[10px] font-bold uppercase transition-all relative overflow-hidden group",
+                            fuelType === type 
+                              ? "bg-orange-600 border-orange-500 text-white shadow-lg shadow-orange-900/40" 
+                              : "bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-700"
+                          )}
+                        >
+                          {type}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <button 
                     disabled={!carModel || !fuelType}
-                    className="w-full h-14 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-bold flex items-center justify-center gap-3 transition-all text-white shadow-lg shadow-orange-900/20"
+                    className="w-full h-16 bg-orange-600 hover:bg-orange-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-bold flex items-center justify-center gap-3 transition-all text-white shadow-xl shadow-orange-900/30 group"
                   >
-                    START DIAGNOSTIC <ArrowRight size={18} />
+                    DEPLOY NEURAL MECHANIC <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />
                   </button>
                 </form>
+                <div className="grid grid-cols-2 gap-4 w-full max-w-md">
+                   <div className="p-4 bg-zinc-900/40 border border-zinc-800/50 rounded-xl flex items-center gap-3">
+                      <div className="p-2 bg-emerald-500/10 rounded-lg text-emerald-500">
+                        <Activity size={14} />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-mono text-zinc-600 uppercase">Engine Health</p>
+                        <p className="text-xs font-bold text-emerald-500">OPTIMAL 98%</p>
+                      </div>
+                   </div>
+                   <div className="p-4 bg-zinc-900/40 border border-zinc-800/50 rounded-xl flex items-center gap-3">
+                      <div className="p-2 bg-blue-500/10 rounded-lg text-blue-500">
+                        <ShieldCheck size={14} />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-mono text-zinc-600 uppercase">DTC Protocol</p>
+                        <p className="text-xs font-bold text-blue-400">ENCRYPTED</p>
+                      </div>
+                   </div>
+                </div>
               </div>
             ) : (
               <div className="flex-1 flex flex-col min-h-0">
@@ -547,60 +582,71 @@ export default function App() {
                               {msg.content}
                            </div>
 
-                           {/* AI Data Content (Clarification or Diagnosis) */}
-                           {msg.data && (
-                             <motion.div 
-                              initial={{ opacity: 0, y: 10 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              className="mt-4 space-y-4"
-                             >
-                               {msg.data.type === 'clarification' && msg.data.clarification?.options && (
-                                 <div className="flex flex-wrap gap-2">
-                                    {msg.data.clarification.options.map((opt, oIdx) => (
-                                      <button 
-                                        key={oIdx}
-                                        onClick={() => handleSendMessage(undefined, opt)}
-                                        className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white rounded-full text-xs font-medium transition-all"
-                                      >
-                                        {opt}
-                                      </button>
-                                    ))}
-                                 </div>
-                               )}
+                            {/* AI Data Content (Clarification or Diagnosis) */}
+                            {msg.data && (
+                              <motion.div 
+                               initial={{ opacity: 0, y: 10 }}
+                               animate={{ opacity: 1, y: 0 }}
+                               className="mt-4 space-y-4 w-full"
+                              >
+                                {msg.data.type === 'clarification' && msg.data.clarification?.options && (
+                                  <div className="flex flex-wrap gap-2">
+                                     {msg.data.clarification.options.map((opt, oIdx) => (
+                                       <button 
+                                         key={oIdx}
+                                         onClick={() => handleSendMessage(undefined, opt)}
+                                         className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white rounded-full text-xs font-medium transition-all"
+                                       >
+                                         {opt}
+                                       </button>
+                                     ))}
+                                  </div>
+                                )}
 
-                               {msg.data.type === 'diagnosis' && msg.data.diagnosis?.possibleIssues && (
-                                 <div className="grid gap-6 mt-6">
-                                    {msg.data.diagnosis.possibleIssues.map((issue, idx) => (
-                                      <div key={idx} className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-                                        <div className="p-6">
-                                          <div className="flex items-center justify-between mb-4">
-                                            <span className={cn(
-                                              "px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase",
-                                              issue.probability === 'High' ? "bg-orange-500/20 text-orange-500" : "bg-blue-500/20 text-blue-500"
-                                            )}>
-                                              {issue.probability} Confidence
-                                            </span>
-                                            <Activity size={14} className="text-zinc-600" />
-                                          </div>
-                                          <h4 className="text-xl font-bold mb-3">{issue.issue}</h4>
-                                          <p className="text-zinc-400 text-sm mb-6 leading-relaxed">{issue.explanation}</p>
-                                          
-                                          <div className="grid sm:grid-cols-2 gap-3 mb-6">
-                                              {issue.steps?.map((step, sIdx) => (
-                                                  <div key={sIdx} className="p-3 bg-zinc-950 rounded-lg border border-zinc-800 text-[11px] text-zinc-300 flex items-start gap-2">
-                                                      <CheckCircle2 size={12} className="mt-0.5 text-emerald-500 shrink-0" />
-                                                      {step}
-                                                  </div>
-                                              ))}
-                                          </div>
-                                          <RCALadder rca={issue.rca} />
-                                        </div>
-                                      </div>
-                                    ))}
-                                 </div>
-                               )}
-                             </motion.div>
-                           )}
+                                {msg.data.type === 'diagnosis' && (
+                                  <div className="grid gap-6 mt-6">
+                                     {msg.data.diagnosis?.possibleIssues && msg.data.diagnosis.possibleIssues.length > 0 ? (
+                                       msg.data.diagnosis.possibleIssues.map((issue, idx) => (
+                                         <div key={idx} className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
+                                           <div className="p-6">
+                                             <div className="flex items-center justify-between mb-4">
+                                               <span className={cn(
+                                                 "px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase",
+                                                 issue.probability === 'High' ? "bg-orange-500/20 text-orange-500" : 
+                                                 issue.probability === 'Medium' ? "bg-yellow-500/20 text-yellow-500" :
+                                                 "bg-blue-500/20 text-blue-500"
+                                               )}>
+                                                 {issue.probability} Confidence
+                                               </span>
+                                               <Activity size={14} className="text-zinc-600" />
+                                             </div>
+                                             <h4 className="text-xl font-bold mb-3 text-white">{issue.issue}</h4>
+                                             <p className="text-zinc-400 text-sm mb-6 leading-relaxed">{issue.explanation}</p>
+                                             
+                                             {issue.steps && issue.steps.length > 0 && (
+                                               <div className="grid sm:grid-cols-2 gap-3 mb-6">
+                                                   {issue.steps.map((step, sIdx) => (
+                                                       <div key={sIdx} className="p-3 bg-zinc-950 rounded-lg border border-zinc-800 text-[11px] text-zinc-300 flex items-start gap-2">
+                                                           <CheckCircle2 size={12} className="mt-0.5 text-emerald-500 shrink-0" />
+                                                           {step}
+                                                       </div>
+                                                   ))}
+                                               </div>
+                                             )}
+                                             
+                                             {issue.rca && <RCALadder rca={issue.rca} />}
+                                           </div>
+                                         </div>
+                                       ))
+                                     ) : (
+                                       <div className="p-8 border border-zinc-800 border-dashed rounded-2xl text-center">
+                                          <p className="text-sm text-zinc-500 italic">No specific issues could be determined. Please provide more symptoms.</p>
+                                       </div>
+                                     )}
+                                  </div>
+                                )}
+                              </motion.div>
+                            )}
                         </div>
                      </div>
                    ))}
@@ -764,9 +810,9 @@ export default function App() {
                      </div>
                      <button 
                        onClick={resetChat}
-                       className="w-full py-2 text-[10px] font-mono uppercase text-zinc-500 hover:text-white transition-colors"
+                       className="w-full py-2 text-[10px] font-mono uppercase text-zinc-500 hover:text-orange-500 border border-transparent hover:border-orange-500/20 rounded transition-all"
                      >
-                       Terminating session...
+                       Terminate Session
                      </button>
                   </div>
                 ) : (
@@ -802,33 +848,50 @@ export default function App() {
                 </div>
              </div>
 
-              <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-2xl relative overflow-hidden h-80 flex flex-col">
+               <div className="p-6 bg-zinc-900 border border-zinc-800 rounded-3xl relative overflow-hidden h-[600px] flex flex-col shadow-2xl group/panel">
                 <h3 className="text-sm font-bold uppercase tracking-widest mb-6 flex items-center justify-between gap-2 shrink-0">
                     <span className="flex items-center gap-2"><ActivityIcon size={16} className="text-orange-500" /> Maintenance & Fitness</span>
-                    {loadingKnowledge && <RefreshCcw size={12} className="text-zinc-600 animate-spin" />}
+                    <div className="flex gap-1">
+                      <div className="w-1 h-1 rounded-full bg-orange-500 animate-ping" />
+                      <div className="w-1 h-1 rounded-full bg-orange-500/50" />
+                    </div>
                 </h3>
-                <div className="flex-1 overflow-hidden relative">
+                <div className="flex-1 overflow-hidden relative mask-fade-vertical">
                   <motion.div 
-                    animate={{ y: [0, -400] }}
+                    animate={{ y: [0, -2000] }}
                     transition={{ 
                       repeat: Infinity, 
-                      duration: 30, 
+                      duration: 80, 
                       ease: "linear" 
                     }}
-                    className="space-y-6 absolute w-full"
+                    whileHover={{ transition: { duration: 240 } }}
+                    className="space-y-4 absolute w-full"
                   >
-                    {/* Double the list for seamless loop */}
-                    {[...commonIssues, ...commonIssues].map((issue, i) => (
-                      <div key={i} className="group space-y-2 pb-4 border-b border-zinc-800/50 last:border-0 last:pb-0">
-                         <p className="text-[10px] font-bold text-orange-500 uppercase tracking-tighter opacity-70 group-hover:opacity-100 transition-opacity">{issue.title}</p>
-                         <p className="text-[11px] font-medium text-zinc-100 leading-snug">{issue.symptoms}</p>
-                         <div className="flex items-start gap-2 bg-zinc-950 p-2 rounded-lg border border-zinc-800/50">
-                            <CheckCircle2 size={10} className="mt-0.5 text-emerald-500 shrink-0" />
-                            <p className="text-[10px] text-zinc-400 leading-tight italic">{issue.fix}</p>
+                    {/* Quadruple the list for a massive seamless loop */}
+                    {[...commonIssues, ...commonIssues, ...commonIssues, ...commonIssues, ...commonIssues].map((issue, i) => (
+                      <div key={i} className="group space-y-2 pb-6 border-b border-zinc-800/30 last:border-0 last:pb-0 px-1">
+                         <div className="flex items-center justify-between">
+                           <p className="text-[9px] font-black text-orange-500/60 uppercase tracking-tighter group-hover:text-orange-500 transition-colors">
+                             ID: {(i % commonIssues.length) + 100} / PROT
+                           </p>
+                           <span className="text-[8px] font-mono text-zinc-700">STABLE</span>
+                         </div>
+                         <p className="text-[13px] font-bold text-zinc-100 leading-snug group-hover:text-orange-400 transition-colors">{issue.title}</p>
+                         <p className="text-[11px] text-zinc-500 leading-tight">{issue.symptoms}</p>
+                         <div className="flex items-start gap-3 bg-zinc-950/80 p-3 rounded-xl border border-zinc-800/50 group-hover:border-orange-500/30 group-hover:bg-orange-500/[0.02] transition-all">
+                            <CheckCircle2 size={12} className="mt-0.5 text-emerald-500 shrink-0" />
+                            <p className="text-[11px] text-zinc-400 leading-tight italic font-mono">{issue.fix}</p>
                          </div>
                       </div>
                     ))}
                   </motion.div>
+                </div>
+                <div className="mt-4 pt-4 border-t border-zinc-800/50 flex items-center justify-between shrink-0">
+                   <div className="flex items-center gap-2">
+                      <div className="w-1.5 h-1.5 bg-orange-500 rounded-full animate-pulse" />
+                      <span className="text-[9px] font-mono text-zinc-600 uppercase">Neural Feed Active</span>
+                   </div>
+                   <span className="text-[9px] font-mono text-zinc-700">UPDATED: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
              </div>
           </aside>
